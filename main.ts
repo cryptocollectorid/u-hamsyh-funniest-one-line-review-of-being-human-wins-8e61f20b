@@ -20,6 +20,11 @@ if (LINE.includes("\n") || LINE.includes("\r")) {
 if (LINE.trim() !== LINE || LINE.length === 0) {
   fail("must be non-empty with no leading/trailing whitespace");
 }
+// Clean single-space separation only: no tabs, no double spaces, so the
+// word count below is unambiguous to any reader recounting by eye.
+if (/\t| {2,}/.test(LINE)) {
+  fail("words must be separated by single spaces (no tabs or double spaces)");
+}
 
 // Word count: whitespace-separated tokens containing a letter, digit, or
 // star. The em dash is punctuation, not a word; the star rating counts.
@@ -28,9 +33,22 @@ if (words.length > 25) {
   fail(`must be at most 25 words, got ${words.length}`);
 }
 
-// Ends with a star rating: five stars (filled/empty) then the final period.
-if (!/[★☆]{5}\.$/.test(LINE)) {
-  fail("must close with a five-star rating followed by a period");
+// Ends with a star rating: five stars (filled/empty) then the final period,
+// and the rating must be exactly the closing token — no stars anywhere else
+// in the line, nothing after the rating but the sentence's final period.
+const closingToken = LINE.split(" ").at(-1) ?? "";
+if (!/^[★☆]{5}\.$/.test(closingToken)) {
+  fail(
+    `closing token must be exactly a five-star rating plus period, got "${closingToken}"`,
+  );
+}
+const starsBeforeRating = LINE.slice(0, LINE.length - closingToken.length);
+if (/[★☆]/.test(starsBeforeRating)) {
+  fail("star characters may only appear in the closing rating token");
+}
+const filledStars = [...closingToken].filter((ch) => ch === "★").length;
+if (filledStars < 1 || filledStars > 5) {
+  fail(`rating must show between 1 and 5 filled stars, got ${filledStars}`);
 }
 
 // Single sentence: exactly one sentence-terminating punctuation mark,
